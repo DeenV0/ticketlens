@@ -51,9 +51,21 @@ const teamHead=()=>[fields().agent,t('Total','Tổng'),label('open'),label('clos
 function grouped(data,field){
  return groupBy(data,field).map(([name,list])=>({name,...stats(list,limits)})).sort((a,b)=>(b[order]??-1)-(a[order]??-1)).map(r=>[r.name,r.total,r.open,r.closed,r.median,r.mean==null?'—':+r.mean.toFixed(1),r.overdue,r.rate==null?'—':+(100*r.rate).toFixed(1)])
 }
+function deadlines(data){
+ const queue=data.filter(r=>r.status==='open'&&sla(r,limits)!=='unknown')
+  .map(r=>({r,left:limits[r.priority]-r.age_minutes}))
+  .filter(x=>x.left<=60)
+  .sort((a,b)=>a.left-b.left||a.r.priority.localeCompare(b.r.priority))
+ const head=['ID',fields().priority,fields().agent,fields().category,'SLA']
+ const entries=queue.slice(0,10).map(({r,left})=>[r.id,r.priority,r.agent||'—',r.category,
+  left<0?label('overdue')+' · '+mins(-left):left===0?t('Due now','Đến hạn'):t('Left','Còn')+' · '+mins(left)])
+ return `<div class="box" id="deadlines"><h2>${t('Open tickets due within 60 min or overdue','Ticket đang mở quá hạn hoặc còn tối đa 60 phút')} · ${queue.length}</h2>
+ <p>${t('Up to 10 earliest deadlines in the filtered snapshot.','Tối đa 10 hạn xử lý sớm nhất theo bộ lọc tại thời điểm chụp dữ liệu.')}</p>
+ ${entries.length?table(head,entries):t('No matching deadlines.','Không có hạn xử lý phù hợp.')}</div>`
+}
 function overview(data){
  const p=grouped(data,'priority')
- return `<div class="split"><div class="box"><h2>${t('Ticket volume','Lượng ticket')}</h2>${chart(data)}</div>
+ return deadlines(data)+`<div class="split"><div class="box"><h2>${t('Ticket volume','Lượng ticket')}</h2>${chart(data)}</div>
  <div class="box"><h2>${t('Top categories','Nhóm phổ biến')}</h2>${bars(groupBy(data,'category').slice(0,7).map(([k,v])=>[k,v.length]),data.length)}</div></div>
  <div class="box"><h2>${t('Resolution by priority','Xử lý theo mức ưu tiên')}</h2>${table([fields().priority,...teamHead().slice(1)],p)}</div>`
 }
