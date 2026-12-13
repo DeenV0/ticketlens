@@ -1,6 +1,6 @@
 # TicketLens 2.0
 
-[Open the dashboard](https://deenv0.github.io/ticketlens/) · [Giao diện tiếng Việt](https://deenv0.github.io/ticketlens/?lang=vi) · [Model card](MODEL_CARD.md)
+[Open the dashboard](https://kaivo.info.vn/ticketlens/) · [Giao diện tiếng Việt](https://kaivo.info.vn/ticketlens/?lang=vi) · [Model card](MODEL_CARD.md)
 
 TicketLens is a bilingual help desk portfolio project by Kai Vo. Explore a reproducible 5,000-ticket snapshot, inspect SLA compliance, import an anonymized CSV, and test two lightweight machine learning classifiers. Runs locally in a browser with no API keys.
 
