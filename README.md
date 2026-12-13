@@ -1,19 +1,57 @@
-# TicketLens
+# TicketLens 2.0
 
-Turn a help desk snapshot into a JSON report with volume per category, open backlog, closed count and median resolution minutes. The fictional sample contains four tickets, one open and three closed. Median resolution time is 20 minutes.
+[Open the dashboard](https://deenv0.github.io/ticketlens/) · [Giao diện tiếng Việt](https://deenv0.github.io/ticketlens/?lang=vi) · [Model card](MODEL_CARD.md)
 
-## Input
+TicketLens is a bilingual help desk portfolio project by Kai Vo. Explore a reproducible 5,000-ticket snapshot, inspect SLA compliance, import an anonymized CSV, and test two lightweight machine learning classifiers. Runs locally in a browser with no API keys.
 
-Use one row per unique id. Required columns are id, category, status and minutes. An open ticket needs a blank minutes field. A closed ticket needs whole minutes from 0 to 99999999. Other columns are ignored. If nothing has closed, median_minutes is null. All tickets contribute to category volume.
+## Try it
 
-This is a snapshot, not an event log. Duplicate IDs are rejected to prevent double counting. Select the latest event per ticket before importing an event history. Keep raw customer tickets private.
+1. Open **Overview**. The sample contains 4,722 closed tickets and 278 open ones. Median resolution time is 115 minutes. Select overdue SLA and inspect the remaining records in Tickets.
+2. Under **SLA targets & data options**, change P2 from 240 to 180 minutes and compare results. Reset clears filters. Reload restores default targets and sample data.
+3. Use **Agents** to compare workload and median resolution time. Account for case mix and sample size before interpreting differences.
+4. In **ML triage**, try “Quên mật khẩu” and change urgency and impact. Compare category and priority models under **Model comparison**.
+5. Excel exports the filtered snapshot as four sheets. PDF opens the print dialog for a summary report. Choose Save as PDF. Reports cover the dashboard data, not model results.
 
-## Run locally
+## Data contract
 
-Python 3.10 or later, standard library only. Open a terminal in this directory.
+Use one row per ID, UTF-8 comma-separated CSV, up to 5 MB, 20,000 rows and 50 columns. See [sample.csv](sample.csv) for a minimal input. Download the full sample in the dashboard under SLA targets & data options. Import replaces the sample in memory. Refresh discards it. The app does not send tickets to a server or train on your data.
+
+| Field | Rule |
+| --- | --- |
+| id | Required, non-empty unique text |
+| category | Required non-empty label |
+| status | Required, open or closed |
+| minutes | Required column. Blank for open, whole nonnegative resolution minutes for closed |
+| priority | Optional P1 through P4. Missing priorities are excluded from SLA calculations |
+| age_minutes | Optional elapsed minutes at snapshot time for an open ticket. If missing, its SLA status is unknown |
+| opened | Optional YYYY-MM-DD. Records without dates are excluded from the trend only |
+| agent, description | Optional text. Use pseudonyms and redact sensitive details |
+
+Exports contain the supported fields, not arbitrary extra columns. The sample also contains impact and urgency codes for training. The browser accepts the analytics columns above. The CSV export of the generated sample includes both training fields. Excel text is written as inline strings, not executable formulas.
+
+## Definitions
+
+Targets default to P1 60, P2 240, P3 480 and P4 1,440 elapsed minutes. These are editable demonstration targets, not company policy. A resolution exactly on target counts as met. SLA compliance is met / (met + missed) for eligible closed tickets. Open overdue tickets are shown separately. No pause or business-hour calendar is assumed. The chart groups tickets by opening date, showing how many in each cohort are now closed. It is not a closure-date time series.
+
+## Run and reproduce
+
+Open ticketlens/index.html directly, or serve this repository with Python. Node 20+ is required for parity tests. Python 3.12 is recommended.
+
+    python -m http.server 8000 --bind 127.0.0.1
+    # http://127.0.0.1:8000/ticketlens/
 
     python analyze.py sample.csv
-    python analyze.py sample.csv -o report.json
-    python -m unittest -v
+    python dataset.py
+    python analyze.py synthetic.csv
+    python -m pip install -r requirements.txt
+    python train.py
 
-Replace sample.csv with your own UTF-8 comma-separated file. Quoted fields and UTF-8 BOM are supported. Headers must be unique and nonempty. All records must match the header width. Surrounding whitespace is trimmed. Invalid input exits with a diagnostic. Output files must be new to avoid overwriting data.
+The CLI analyzer and generator use the standard library. Training regenerates ticketlens/model.js. The static site mirrors the ticketlens/ directory in DeenV0.github.io. Run tests before copying a new version.
+
+    python -m unittest -v
+    node test.cjs
+    python -m pip install playwright openpyxl
+    python -m playwright install chromium
+    python browser_test.py
+
+The browser suite checks mobile and desktop layouts, CSV import, predictions, workbook contents and printable output.
