@@ -4,6 +4,8 @@
 
 TicketLens is a bilingual help desk portfolio project by Kai Vo. Explore a reproducible 5,000-ticket snapshot, inspect SLA compliance, import an anonymized CSV, and test two lightweight machine learning classifiers. Runs locally in a browser with no API keys.
 
+The overview lists up to ten open tickets with the earliest deadlines, including overdue tickets and those due within 60 minutes. The count covers all matches under the current filters. Deadlines use the imported snapshot age and your current targets. Tickets without age or priority are excluded. Reloading does not advance the clock.
+
 ## Try it
 
 1. Open **Overview**. The sample contains 4,722 closed tickets and 278 open ones. Median resolution time is 115 minutes. Select overdue SLA and inspect the remaining records in Tickets.
