@@ -20,3 +20,26 @@ assert.throws(()=>parseCSV(head+'A,C,closed,1,P1,\nA,C,open,,P3,'))
 assert.throws(()=>parseCSV(head+'A,C,closed,-1,P4,'))
 assert.equal(parseCSV(require('fs').readFileSync('sample.csv','utf8')).length,4)
 console.log('15 checks passed')
+
+const {slaQueue}=require('./ticketlens/risk')
+const active=data.filter(x=>x.status==='open')
+const a=slaQueue(data,active,limits)
+assert.equal(a.queue.length,10)
+assert.equal(a.overdue,268)
+for(const separate of [false,true]){
+ for(const x of slaQueue(data,active,limits,separate).queue){
+  const refs=data.filter(z=>z.status==='closed'&&(!separate||z.priority===x.r.priority)&&z.minutes/limits[z.priority]>x.used)
+  assert.equal(x.n,refs.length)
+  assert.equal(x.risk,refs.filter(z=>z.minutes>limits[z.priority]).length/refs.length)
+ }
+}
+const pending={id:'test',status:'open',age_minutes:30,priority:'P1'}
+const refs=Array.from({length:30},(_,i)=>({status:'closed',priority:'P1',minutes:i<15?60:61}))
+const assess=(age_minutes,history=refs)=>slaQueue(history,[{...pending,age_minutes}],limits)
+assert.equal(assess(30).queue[0].risk,.5)
+assert.equal(assess(30,refs.slice(1)).queue[0].risk,null)
+assert.equal(assess(60).queue[0].n,15)
+assert.equal(assess(61).overdue,1)
+assert.equal(assess('').unknown,1)
+assert.equal(assess(30,[...refs,pending]).queue[0].n,30)
+console.log('SLA reference, filters, thresholds and boundary checks passed')

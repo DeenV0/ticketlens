@@ -1,10 +1,18 @@
-# TicketLens 2.0
+# TicketLens 3.0
 
 [Open the dashboard](https://kaivo.info.vn/ticketlens/) · [Giao diện tiếng Việt](https://kaivo.info.vn/vi/ticketlens/) · [Model card](MODEL_CARD.md)
 
 TicketLens is a bilingual help desk portfolio project by Kai Vo. Explore a reproducible 5,000-ticket snapshot, inspect SLA compliance, import an anonymized CSV, and test two lightweight machine learning classifiers. Runs locally in a browser with no API keys.
 
 The overview lists up to ten open tickets with the earliest deadlines, including overdue tickets and those due within 60 minutes. The count covers all matches under the current filters. Deadlines use the imported snapshot age and your current targets. Tickets without age or priority are excluded. Reloading does not advance the clock.
+
+## New in 3.0
+
+Open **SLA risk** to see open tickets ordered by time remaining. Compare pooled history with same-priority cases. Export the filtered queue and its assumptions to Excel. Under **ML triage**, inspect which input terms favor the top category or priority over the next candidate.
+
+[Architecture and benchmark](SLA.md) · [Python evaluation](benchmark_sla.py) · [Queue logic](ticketlens/risk.js)
+
+The synthetic benchmark compares three methods at four checkpoints. The simple pooled estimate had the lowest Brier error at all four. The sample provides no evidence for ranking individual tickets at a fixed checkpoint. Real imports remain local and require separate validation.
 
 ## Sensitivity check · simulated SLA
 

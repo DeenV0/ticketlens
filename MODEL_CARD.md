@@ -26,3 +26,7 @@ For each category, phrase indices 0–7 are available for training and 8–9 for
 | Priority | Random Forest | 0.9320 | 0.9375 | 0.9317 | 0.9345 |
 
 Macro scores give equal weight to each class. Rows of the confusion matrix represent actual labels. Columns represent predictions. The perfect category result reflects a small, separable phrase vocabulary and repeated test patterns. It should not be presented as an estimate of accuracy on live tickets. Before any operational use, test on consented, redacted real tickets with independent labels and a time-based holdout.
+
+## Version 3.0
+
+[The SLA benchmark](SLA.md) covers a separate statistical estimate and temporal evaluation. Triage lists up to four normalized input terms with positive contributions to the leading class relative to the runner-up. The ranking uses term frequency times IDF times the difference between class weights. The common positive normalization does not change that order. Intercepts and negative contributions still affect the result. These terms explain the fitted model only.

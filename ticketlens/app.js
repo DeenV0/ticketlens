@@ -1,12 +1,13 @@
 const $=q=>document.querySelector(q)
-let vi=new URLSearchParams(location.search).get('lang')==='vi'
+let vi=(new URLSearchParams(location.search).get('lang')||document.documentElement.lang)==='vi'
 const t=(en,v)=>vi?v:en
 const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const fmt=v=>v==null?'—':v.toLocaleString(vi?'vi-VN':'en-US',{maximumFractionDigits:1})
 const pct=v=>v==null?'—':fmt(v*100)+'%'
 const mins=v=>v==null?'—':fmt(v)+' '+t('min','phút')
 const icons=['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z','M3 5h18v14H3zM7 10h10M7 14h6','M16 21v-2a6 6 0 0 0-12 0v2M14 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M18 5a3 3 0 0 1 0 6M19 15q3 1 3 6','M10 2l2 7 7 2-7 2-2 7-2-7-7-2 7-2zM19 15v6m-3-3h6','M3 3v18h18M8 16v-5m5 5V5m5 11V8']
-const tabs=()=>vi?['Tổng quan','Ticket','Nhân viên','Phân loại ML','So sánh mô hình']:['Overview','Tickets','Agents','ML triage','Model comparison']
+icons.push('M12 3a9 9 0 1 0 9 9 9 9 0 0 0-9-9M12 7v5l4 2')
+const tabs=()=>vi?['Tổng quan','Ticket','Nhân viên','Phân loại ML','So sánh mô hình','Nguy cơ SLA']:['Overview','Tickets','Agents','ML triage','Model comparison','SLA risk']
 const fields=()=>({category:t('Category','Danh mục'),priority:t('Priority','Ưu tiên'),status:t('Status','Trạng thái'),agent:t('Agent','Nhân viên'),sla:'SLA'})
 const statuses=()=>({open:t('Open','Đang mở'),closed:t('Closed','Đã đóng'),met:t('Met','Đạt'),missed:t('Missed','Trễ hạn'),overdue:t('Overdue','Quá hạn'),within:t('Within target','Trong hạn'),unknown:t('Unavailable','Chưa có')})
 const label=k=>Object.hasOwn(statuses(),k)?statuses()[k]:k
@@ -15,7 +16,7 @@ let form={text:'Máy in không nhận lệnh',impact:1,urgency:1},classified=fal
 const source=()=>fileName||t('Synthetic sample · 5,000 tickets','Mẫu mô phỏng · 5.000 ticket')
 const files=['id','opened','description','category','priority','agent','status','minutes','age_minutes','impact','urgency']
 function table(head,rows,raw=false){
- return '<div class="scroll"><table><thead><tr>'+head.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+(raw?x:esc(x))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+ return '<div class="scroll" tabindex="0" role="region" aria-label="'+t('Scrollable table','Bảng có thể cuộn')+'"><table><thead><tr>'+head.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+(raw?x:esc(x))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
 }
 function dropdown(id,items,value,title){
  return `<select id="${id}" aria-label="${esc(title)}">${items.map(([k,v])=>`<option value="${esc(k)}" ${String(value)===String(k)?'selected':''}>${esc(v)}</option>`).join('')}</select>`
@@ -23,8 +24,17 @@ function dropdown(id,items,value,title){
 function bars(data,total){
  return data.map(([name,n])=>`<div class="bars"><b title="${esc(name)}">${esc(name)}</b><div class="track"><div style="width:${100*n/(total||1)}%"></div></div>${fmt(n)}</div>`).join('')
 }
+const searchTerms=new WeakMap()
 function current(){
- return rows.filter(r=>Object.entries(filters).every(([k,v])=>!v||(k==='sla'?sla(r,limits):r[k])===v)&&(!search||[r.id,r.description].join(' ').toLowerCase().includes(search.toLowerCase())))
+ const criteria=Object.entries(filters).filter(([,v])=>v)
+ const q=search.toLowerCase()
+ if(!criteria.length&&!q)return rows
+ return rows.filter(r=>{
+  for(const [k,v] of criteria)if((k==='sla'?sla(r,limits):r[k])!==v)return false
+  if(!q)return true
+  if(!searchTerms.has(r))searchTerms.set(r,(r.id+' '+r.description).toLowerCase())
+  return searchTerms.get(r).includes(q)
+ })
 }
 function topStats(s){
  const items=[[t('Total tickets','Tổng ticket'),fmt(s.total),t('Closed','Đã đóng')+' · '+fmt(s.closed)],
@@ -63,9 +73,9 @@ function deadlines(data){
  <p>${t('Up to 10 earliest deadlines in the filtered snapshot.','Tối đa 10 hạn xử lý sớm nhất theo bộ lọc tại thời điểm chụp dữ liệu.')}</p>
  ${entries.length?table(head,entries):t('No matching deadlines.','Không có hạn xử lý phù hợp.')}</div>`
 }
-function overview(data){
+function overview(data,printing=false){
  const p=grouped(data,'priority')
- return deadlines(data)+`<div class="split"><div class="box"><h2>${t('Ticket volume','Lượng ticket')}</h2>${chart(data)}</div>
+ return (printing?'':'<button class="primary" id="openRisk">'+t("Review SLA risk →","Xem nguy cơ SLA →")+'</button>')+deadlines(data)+`<div class="split"><div class="box"><h2>${t('Ticket volume','Lượng ticket')}</h2>${chart(data)}</div>
  <div class="box"><h2>${t('Top categories','Nhóm phổ biến')}</h2>${bars(groupBy(data,'category').slice(0,7).map(([k,v])=>[k,v.length]),data.length)}</div></div>
  <div class="box"><h2>${t('Resolution by priority','Xử lý theo mức ưu tiên')}</h2>${table([fields().priority,...teamHead().slice(1)],p)}</div>`
 }
@@ -92,7 +102,14 @@ function inference(){
  if(!classified){output.innerHTML='<h2>'+t('Suggested routing','Gợi ý phân loại')+'</h2><p>'+t('Submit the issue to see category and priority scores.','Nhấn Dự đoán để xem điểm từng nhóm và mức ưu tiên.')+'</p>';return}
  const a=predict('category',form.text),p=predict('priority','impact'+form.impact+' urgency'+form.urgency)
  const show=(scores,title)=>`<h3>${title}</h3><div class="prediction">${scores[0]?.value>=.45?esc(scores[0].label):t('Needs review','Cần xem xét')}</div>${bars(scores.map(x=>[x.label,Math.round(x.value*100)]),100)}`
- output.innerHTML=show(a,fields().category+' (%)')+show(p,fields().priority+' (%)')
+ const explain=(scores,key,input)=>{
+  if(!scores.length)return ''
+  const m=model[key],winner=m.labels.indexOf(scores[0].label),runner=m.labels.indexOf(scores[1].label)
+  const tokens=input.toLowerCase().replaceAll('đ','d').normalize('NFD').replace(/[\u0300-\u036f]/g,'').match(/[a-z0-9]{2,}/g)||[]
+  const words=m.words.map((w,i)=>[w,m.idf[i]*tokens.filter(x=>x===w).length*(m.weights[winner][i]-m.weights[runner][i])]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,4)
+  return words.length?'<p>'+t('Signals favoring ','Tín hiệu nghiêng về ')+esc(scores[0].label)+t(' over ',' so với ')+esc(scores[1].label)+' · '+words.map(x=>esc(x[0])).join(', ')+'</p>':''
+ }
+ output.innerHTML=show(a,fields().category+' (%)')+explain(a,'category',form.text)+show(p,fields().priority+' (%)')+explain(p,'priority','impact'+form.impact+' urgency'+form.urgency)
 }
 function compare(){
  const m=config[target],matrix=m.scores[method].matrix
@@ -103,8 +120,39 @@ function compare(){
  <p>${t('Rows are actual classes. Columns are predictions.','Hàng là nhãn thực tế. Cột là dự đoán.')}</p>
  <div class="confusion">${table(['',...m.labels],matrix.map((r,i)=>[m.labels[i],...r.map(n=>`<div style="padding:8px;background:rgba(43,190,169,${n/Math.max(...r,1)*.55})">${n}</div>`)]),true)}</div></div>`
 }
+
+let separate=false,riskOffset=0
+function riskView(data){
+ const {queue,overdue,unknown}=slaQueue(rows,data,limits,separate)
+ const scored=queue.filter(x=>x.risk!==null)
+ const cards=[[t('Within target','Trong hạn'),queue.length,t('Open tickets','Ticket đang mở')],
+ [t('Due within 60 min','Còn tối đa 60 phút'),queue.filter(x=>x.left<=60).length,t('Including due now','Gồm cả đến hạn ngay')],
+ [label('overdue'),overdue,t('Already late','Đã trễ hạn')],
+ [t('Unscored','Chưa ước tính'),unknown+queue.length-scored.length,t('Missing data or small sample','Thiếu dữ liệu hoặc mẫu nhỏ')]]
+ const heading=['ID',fields().priority,t('Time left','Thời gian còn'),t('SLA used','Đã dùng'),t('Historical misses','Trễ trong mẫu'),t('Estimated risk','Nguy cơ ước tính')]
+ const focus=queue.find(x=>x.risk!==null)
+ if(riskOffset>=queue.length)riskOffset=0
+ const cells=queue.slice(riskOffset,riskOffset+15).map(x=>[esc(x.r.id),x.r.priority,mins(x.left),
+  '<div class="slaUsage"><span style="width:'+x.used*100+'%"></span></div>'+pct(x.used),fmt(x.misses)+' / '+fmt(x.n),
+  x.risk===null?'—':'<b class="estimate">'+pct(x.risk)+'</b>'])
+ const bench=t('Synthetic benchmark','Đối chiếu trên mẫu mô phỏng')
+ return '<div class="metrics">'+cards.map(([a,b,c])=>'<div class="metric"><p>'+a+'</p><strong>'+fmt(b)+'</strong><span class="tag">'+c+'</span></div>').join('')+'</div>'+
+ `<section class="box" id="queue"><div class="row"><h2>${t('Review by deadline','Xem theo hạn xử lý')}</h2>
+ ${dropdown('pool',[['all',t('All priorities','Mọi mức ưu tiên')],['same',t('Same priority','Cùng mức ưu tiên')]],separate?'same':'all',t('Reference group','Nhóm đối chiếu'))}</div>
+ <p>${t('Filters apply to open tickets. The reference group uses all eligible closed tickets in this file. A dash means fewer than 30 comparable cases.','Bộ lọc áp dụng cho ticket mở. Nhóm đối chiếu lấy từ toàn bộ ticket đã đóng đủ dữ liệu trong tệp. Dấu gạch ngang nghĩa là có dưới 30 trường hợp tương tự.')}</p>
+ ${cells.length?table(heading,cells,true):'<p>'+t('No open tickets within target. Check filters, priority and age_minutes.','Không có ticket mở trong hạn. Kiểm tra bộ lọc, ưu tiên và age_minutes.')+'</p>'}
+ ${queue.length>15?`<div class="actions space"><button id="riskPrev" ${!riskOffset?'disabled':''}>${t('Previous','Trước')}</button>${riskOffset+1}–${Math.min(queue.length,riskOffset+15)} / ${queue.length}<button id="riskNext" ${riskOffset+15>=queue.length?'disabled':''}>${t('Next','Tiếp')}</button></div>`:''}
+ </section><div class="split"><section class="box explanation"><h2>${t('How to read the estimate','Cách đọc ước tính')}</h2>
+ ${focus?`<strong>${esc(focus.r.id)} · ${pct(focus.risk)}</strong><p>${t('Of','Trong')} ${fmt(focus.n)} ${t('closed tickets that used more than','ticket đã đóng dùng hơn')} ${pct(focus.used)} ${t('of their target,','thời hạn,')} ${fmt(focus.misses)} ${t('missed the deadline.','ticket trễ hạn.')}</p>`:''}
+ <p>${t('This estimate excludes unresolved outcomes and may understate risk. Check the deadline and business impact before acting.','Ước tính bỏ qua hồ sơ chưa có kết quả nên có thể thấp hơn thực tế. Xem hạn và mức ảnh hưởng trước khi xử lý.')}</p></section>
+ <section class="box"><h2>${bench}</h2><p>${t('At half the SLA window, 239 of 621 test cases later missed their deadline. Lower Brier scores indicate smaller probability errors.','Tại mốc 50% thời hạn, 239 trong 621 trường hợp kiểm thử sau đó trễ hạn. Điểm Brier càng thấp thì sai số xác suất càng nhỏ.')}</p>
+ ${table([t('Method','Phương pháp'),'Brier'],[[t('Pooled','Gộp nhóm'),'0.23679'],[t('By priority','Theo ưu tiên'),'0.23929'],['Logistic regression','0.23924']])}
+ <a class="benchLink" href="https://github.com/DeenV0/ticketlens/blob/main/SLA.md">${t('Method and limitations','Phương pháp và giới hạn')} ↗</a></section></div>`
+}
+
+let filterFrame
 function draw(){
- const data=current(),s=stats(data,limits)
+ cancelAnimationFrame(filterFrame)
  const box=$('#content')
  if(page===3){
   box.innerHTML=triage();inference()
@@ -118,9 +166,21 @@ function draw(){
   $('#method').onchange=e=>{method=e.target.value;draw()}
   return
  }
+ if(page===5){
+  $('#excel').disabled=false
+  box.innerHTML=riskView(current())
+  $('#pool').onchange=e=>{separate=e.target.value==='same';riskOffset=0;draw()}
+  if($('#riskNext')){
+   $('#riskNext').onclick=()=>{riskOffset+=15;draw()}
+   $('#riskPrev').onclick=()=>{riskOffset-=15;draw()}
+  }
+  return
+ }
+ const data=current(),s=stats(data,limits)
  $('#excel').disabled=$('#pdf').disabled=!data.length
  if(!data.length){box.innerHTML='<p class="space">'+t('No matches. Reset filters.','Không có kết quả. Hãy đặt lại bộ lọc.')+'</p>';return}
  box.innerHTML=topStats(s)+[overview,tickets,agents][page](data)+`<p class="foot">${t('SLA uses elapsed minutes, including weekends. Compliance counts closed tickets with a priority only. Missing priority or open age is excluded.','SLA tính phút liên tục, kể cả cuối tuần. Tỷ lệ đạt chỉ xét ticket đã đóng có ưu tiên. Không suy đoán khi thiếu ưu tiên hoặc tuổi ticket.')} · ${label('unknown')}: ${s.unknown}</p>`
+ if(page===0)$('#openRisk').onclick=()=>{page=5;riskOffset=0;render()}
  if(page===1){
   $('#prev').onclick=()=>{offset-=20;draw()}
   $('#next').onclick=()=>{offset+=20;draw()}
@@ -128,23 +188,23 @@ function draw(){
  if(page===2)$('#sort').onchange=e=>{order=e.target.value;draw()}
 }
 function reset(){
- filters={};search='';offset=0;render()
+ filters={};search='';offset=0;riskOffset=0;render()
 }
 function render(){
  document.documentElement.lang=vi?'vi':'en'
  $('#lang').textContent=vi?'EN':'VI'
- $('#source').textContent=page>2?t('Synthetic models · 2026','Mô hình thử nghiệm · 2026'):source()
+ $('#source').textContent=page===3||page===4?t('Synthetic models · 2026','Mô hình thử nghiệm · 2026'):source()
  $('h1').textContent=tabs()[page]
  $('nav').innerHTML=tabs().map((x,i)=>`<button data-page="${i}" class="${i===page?'on':''}"><svg viewBox="0 0 24 24"><path d="${icons[i]}"/></svg>${x}</button>`).join('')
- document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{page=+b.dataset.page;offset=0;render()})
+ document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{page=+b.dataset.page;offset=0;riskOffset=0;render()})
  $('#import').textContent=t('Import CSV','Nhập CSV')
- $('#excel').hidden=$('#pdf').hidden=page>2
+ $('#excel').hidden=page===3||page===4;$('#pdf').hidden=page>2
  $('#inputs').innerHTML=''
- if(page<3){
+ if(page<3||page===5){
   $('#inputs').innerHTML=`<div class="filters">${Object.entries(fields()).map(([k,title])=>{
    const options=k==='sla'?['met','missed','overdue','within','unknown']:[...new Set(rows.map(r=>r[k]).filter(Boolean))].sort()
    return dropdown(k,[['',title],...options.map(x=>[x,k==='status'||k==='sla'?label(x):x])],filters[k],title)
-  }).join('')}<input type="search" id="search" placeholder="${t('ID or description','Mã hoặc mô tả')}" value="${esc(search)}"><button id="reset">${t('Reset','Đặt lại')}</button></div>
+  }).join('')}<input type="search" id="search" aria-label="${t('Search by ID or description','Tìm theo mã hoặc mô tả')}" placeholder="${t('ID or description','Mã hoặc mô tả')}" value="${esc(search)}"><button id="reset">${t('Reset','Đặt lại')}</button></div>
   <details><summary>${t('SLA targets & data options','Ngưỡng SLA và dữ liệu')}</summary><form class="actions space" id="limits">
   ${Object.entries(limits).map(([k,v])=>`<label>${k} <input required type="number" min="1" max="999999" step="1" value="${v}" name="${k}"></label>`).join('')}
   <button>${t('Apply minutes','Áp dụng phút')}</button></form>
@@ -154,9 +214,9 @@ function render(){
   $('.filters').oninput=e=>{
    if(e.target.id==='search')search=e.target.value
    else filters[e.target.id]=e.target.value
-   offset=0;draw()
+   offset=0;riskOffset=0;cancelAnimationFrame(filterFrame);filterFrame=requestAnimationFrame(draw)
   }
-  $('#limits').onsubmit=e=>{e.preventDefault();for(const [k,v] of new FormData(e.target))limits[k]=+v;offset=0;draw()}
+  $('#limits').onsubmit=e=>{e.preventDefault();for(const [k,v] of new FormData(e.target))limits[k]=+v;offset=0;riskOffset=0;draw()}
   $('#reset').onclick=reset
   $('#demo').onclick=()=>{fileName='';rows=simulate();$('#error').textContent='';reset()}
   $('#sample').onclick=()=>{
@@ -174,6 +234,14 @@ function scope(){
  return [source(),...Object.entries(filters).filter(([,v])=>v).map(([k,v])=>k+'='+v),search,...Object.entries(limits).map(([k,v])=>k+' ≤ '+v+' min')].filter(Boolean).join(' · ')
 }
 $('#excel').onclick=()=>{
+ if(page===5){
+  const {queue,overdue,unknown}=slaQueue(rows,current(),limits,separate)
+  download('TicketLens-SLA.xlsx',workbook({
+   Scope:[['Source',scope()],['Reference',separate?'Same priority':'All priorities'],['Already overdue',overdue],['Missing age or priority',unknown],['Note','Closed history only. Risk is blank below 30 comparable outcomes.']],
+   Queue:[['ID','Priority','Remaining minutes','SLA consumed (%)','Misses','Reference size','Risk (%)'],...queue.map(x=>[x.r.id,x.r.priority,x.left,Math.round(1000*x.used)/10,x.misses,x.n,x.risk==null?'':Math.round(1000*x.risk)/10])]
+  }))
+  return
+ }
  const data=current(),s=stats(data,limits)
  download('TicketLens.xlsx',workbook({
   Summary:[['TicketLens',source()],['Scope',scope()],...Object.entries(s)],
@@ -184,7 +252,7 @@ $('#excel').onclick=()=>{
 }
 $('#pdf').onclick=()=>{
  const data=current()
- $('#print').innerHTML='<h1>TicketLens</h1><p>'+esc(scope())+'</p>'+topStats(stats(data,limits))+overview(data)+'<h2>'+tabs()[2]+'</h2>'+table(teamHead(),grouped(data,'agent'))
+ $('#print').innerHTML='<h1>TicketLens</h1><p>'+esc(scope())+'</p>'+topStats(stats(data,limits))+overview(data,true)+'<h2>'+tabs()[2]+'</h2>'+table(teamHead(),grouped(data,'agent'))
  window.print()
 }
 $('#lang').onclick=()=>{vi=!vi;render()}

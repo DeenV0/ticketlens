@@ -36,6 +36,19 @@ with sync_playwright() as p:
                 page.select_option('#target','priority')
                 page.select_option('#method','Random Forest')
                 assert page.locator('.confusion tbody tr').count()==4
+        page.click('[data-page="5"]')
+        assert page.locator('#queue tbody tr').count()==10
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        page.select_option('#pool','same')
+        page.select_option('#status','open')
+        page.wait_for_selector('#queue .estimate')
+        with page.expect_download() as report:
+            page.click('#excel')
+        with report.value.path().open('rb') as handle:
+            check=load_workbook(handle)
+            assert check['Queue'].max_row==11
+            assert check['Scope']['B2'].value=='Same priority'
+        page.click('#reset')
         page.set_input_files('#file',dict(name='test.csv',mimeType='text/csv',
             buffer=b'id,category,status,minutes,priority,agent,description\n1,IT,closed,60,P1,A,=1+1\n2,IT,open,,P2,B,<img>'))
         page.get_by_text('test.csv',exact=True).wait_for()
