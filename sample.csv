@@ -1,0 +1,5 @@
+id,category,status,minutes
+T1,Network,closed,20
+T2,Windows,open,
+T3,Network,closed,45
+T4,Hardware,closed,10
