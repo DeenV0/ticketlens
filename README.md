@@ -1,10 +1,35 @@
 # TicketLens 2.0
 
-[Open the dashboard](https://kaivo.info.vn/ticketlens/) · [Giao diện tiếng Việt](https://kaivo.info.vn/ticketlens/?lang=vi) · [Model card](MODEL_CARD.md)
+[Open the dashboard](https://kaivo.info.vn/ticketlens/) · [Giao diện tiếng Việt](https://kaivo.info.vn/vi/ticketlens/) · [Model card](MODEL_CARD.md)
 
 TicketLens is a bilingual help desk portfolio project by Kai Vo. Explore a reproducible 5,000-ticket snapshot, inspect SLA compliance, import an anonymized CSV, and test two lightweight machine learning classifiers. Runs locally in a browser with no API keys.
 
 The overview lists up to ten open tickets with the earliest deadlines, including overdue tickets and those due within 60 minutes. The count covers all matches under the current filters. Deadlines use the imported snapshot age and your current targets. Tickets without age or priority are excluded. Reloading does not advance the clock.
+
+## Sensitivity check · simulated SLA
+
+Only the P2 target changes. The 278 open tickets stay outside the denominator.
+
+| P2 target | Met | Missed | Closed-ticket compliance |
+| --- | ---: | ---: | ---: |
+| 240 min | 3,963 | 759 | 83.93% |
+| 180 min | 3,787 | 935 | 80.20% |
+
+The median stays at 115 minutes. A dashboard that omits the policy change could mislead a reviewer about team performance.
+
+[Read the case study](https://kaivo.info.vn/case-studies/#ticketlens) · [Inspect the simulator](ticketlens/engine.js)
+
+Reproduce both rows from the repository root with Node.js.
+
+```js
+// Run in the Node.js REPL
+const engine = require('./ticketlens/engine.js')
+const model = require('./ticketlens/model.js')
+const tickets = engine.simulate()
+for (const P2 of [240, 180]) {
+  console.log(engine.stats(tickets, { ...model.limits, P2 }))
+}
+```
 
 ## Try it
 
